@@ -6,358 +6,577 @@
   <title>Magic Deck Analyzer</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .spinner { animation: spin 0.8s linear infinite; }
     body { background-color: #0d0f1a; color: #e2e8f0; font-family: system-ui, sans-serif; }
+    textarea::placeholder { color: #475569; }
+    textarea { resize: vertical; }
+    .mana-W { background:#f9fafb; color:#1e293b; }
+    .mana-U { background:#1d4ed8; color:#fff; }
+    .mana-B { background:#1e1b4b; color:#e2e8f0; }
+    .mana-R { background:#dc2626; color:#fff; }
+    .mana-G { background:#15803d; color:#fff; }
   </style>
 </head>
 <body class="min-h-screen p-4 md:p-8">
 
-  <!-- Header -->
-  <header class="text-center mb-8">
-    <h1 class="text-3xl md:text-5xl font-bold mb-3 tracking-tight" style="color:#c9a84c">
-      ⚔️ Magic Deck Analyzer
-    </h1>
-    <p class="text-slate-400 text-lg">Analysez votre deck Magic dans la méta actuelle avec l'IA</p>
-  </header>
+<header class="text-center mb-10">
+  <h1 class="text-3xl md:text-5xl font-bold mb-3 tracking-tight" style="color:#c9a84c">⚔️ Magic Deck Analyzer</h1>
+  <p class="text-slate-400 text-lg">Analysez votre deck Magic — 100% local, aucune clé requise</p>
+</header>
 
-  <!-- API Key -->
-  <div class="max-w-2xl mx-auto mb-6">
-    <div class="rounded-xl p-4 border" style="background:#151827; border-color:#2a2f45">
-      <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color:#c9a84c">
-        Clé API Anthropic
-      </label>
-      <div class="flex gap-2">
-        <input
-          id="apiKey"
-          type="password"
-          placeholder="sk-ant-..."
-          class="flex-1 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 border"
-          style="background:#0d0f1a; border-color:#2a2f45; color:#e2e8f0; focus-ring-color:#c9a84c"
-        />
-        <button onclick="toggleKey()" class="px-3 py-2 rounded-lg text-xs border transition" style="background:#1e2436; border-color:#2a2f45; color:#94a3b8">
-          Afficher
-        </button>
-        <button onclick="saveKey()" class="px-3 py-2 rounded-lg text-xs font-semibold transition" style="background:#c9a84c; color:#0d0f1a">
-          Sauver
-        </button>
-      </div>
-      <p class="text-xs mt-2" style="color:#475569">
-        Clé gratuite sur
-        <a href="https://console.anthropic.com" target="_blank" class="underline" style="color:#c9a84c">console.anthropic.com</a>
-        — stockée uniquement dans votre navigateur
-      </p>
-    </div>
-  </div>
-
-  <!-- Upload zone -->
-  <div id="uploadSection" class="max-w-2xl mx-auto">
-    <div
-      id="dropzone"
-      class="border-2 border-dashed rounded-2xl p-16 text-center cursor-pointer transition-all duration-200"
-      style="border-color:#2a2f45; background:#151827"
-      onclick="document.getElementById('fileInput').click()"
-      ondragover="onDragOver(event)"
-      ondragleave="onDragLeave()"
-      ondrop="onDrop(event)"
-    >
-      <div class="text-7xl mb-5 select-none">🃏</div>
-      <p class="text-xl font-semibold mb-2 text-slate-200">Glissez-déposez votre capture d'écran</p>
-      <p class="mb-6" style="color:#64748b">ou cliquez pour sélectionner un fichier</p>
-      <span class="inline-block font-bold px-8 py-3 rounded-xl text-sm transition-colors" style="background:#c9a84c; color:#0d0f1a">
-        Choisir une image
-      </span>
-      <input id="fileInput" type="file" accept="image/*" class="hidden" onchange="onFileInput(event)" />
-    </div>
-    <div id="errorBox" class="hidden mt-4 p-4 rounded-xl border" style="background:#450a0a80; border-color:#991b1b; color:#fca5a5"></div>
-    <p class="text-center text-sm mt-6" style="color:#374151">
-      Captures depuis Arena, MTGO, ou photos de cartes physiques
-    </p>
-  </div>
-
-  <!-- Loading -->
-  <div id="loadingSection" class="hidden max-w-2xl mx-auto text-center">
-    <img id="previewImg" alt="Deck" class="max-h-64 mx-auto rounded-xl mb-8 opacity-50 border" style="border-color:#2a2f45" />
-    <div class="flex items-center justify-center gap-4 mb-3" style="color:#c9a84c">
-      <div class="w-8 h-8 border-4 rounded-full spinner" style="border-color:#c9a84c; border-top-color:transparent"></div>
-      <span class="text-xl font-semibold">Analyse du deck en cours...</span>
-    </div>
-    <p style="color:#64748b">Claude identifie les cartes et consulte la méta</p>
-  </div>
-
-  <!-- Result -->
-  <div id="resultSection" class="hidden max-w-5xl mx-auto space-y-6">
-    <!-- Header card -->
-    <div class="rounded-2xl p-6 flex gap-6 items-start border" style="background:#151827; border-color:#2a2f45">
-      <img id="resultPreview" alt="Deck" class="w-28 h-28 object-cover rounded-xl border shrink-0" style="border-color:#2a2f45" />
-      <div class="flex-1 min-w-0">
-        <div class="flex flex-wrap items-center gap-3 mb-2">
-          <h2 id="archetype" class="text-2xl font-bold" style="color:#c9a84c"></h2>
-          <span id="format" class="text-xs font-semibold px-3 py-1 rounded-full border" style="background:#2a2f45; color:#cbd5e1; border-color:#3a4060"></span>
-          <span id="tier" class="text-xs font-semibold px-3 py-1 rounded-full border"></span>
-        </div>
-        <p id="metaDesc" class="text-slate-300 leading-relaxed"></p>
-      </div>
-    </div>
-
-    <!-- Cards + Game plan -->
-    <div class="grid md:grid-cols-2 gap-6">
-      <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
-        <h3 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color:#c9a84c">Cartes identifiées</h3>
-        <div id="cardsList" class="flex flex-wrap gap-2"></div>
-      </div>
-      <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
-        <h3 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color:#c9a84c">Plan de jeu</h3>
-        <p id="gamePlan" class="text-slate-300 text-sm leading-relaxed"></p>
-      </div>
-    </div>
-
-    <!-- Forces + Faiblesses -->
-    <div class="grid md:grid-cols-2 gap-6">
-      <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
-        <h3 class="text-sm font-semibold uppercase tracking-wider mb-4 text-green-400">Forces</h3>
-        <ul id="forcesList" class="space-y-2"></ul>
-      </div>
-      <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
-        <h3 class="text-sm font-semibold uppercase tracking-wider mb-4 text-red-400">Faiblesses</h3>
-        <ul id="weaknessesList" class="space-y-2"></ul>
-      </div>
-    </div>
-
-    <div class="text-center mt-4">
-      <button onclick="reset()" class="px-6 py-3 rounded-xl font-medium transition-colors border" style="background:#2a2f45; border-color:#3a4060; color:#cbd5e1">
-        ← Analyser un autre deck
+<!-- Input -->
+<div id="inputSection" class="max-w-2xl mx-auto">
+  <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
+    <label class="block text-xs font-semibold uppercase tracking-wider mb-3" style="color:#c9a84c">
+      Collez votre liste de deck
+    </label>
+    <textarea
+      id="deckInput"
+      rows="14"
+      class="w-full rounded-xl px-4 py-3 text-sm font-mono outline-none border focus:border-yellow-600 transition"
+      style="background:#0d0f1a; border-color:#2a2f45; color:#e2e8f0;"
+      placeholder="Exemples de formats acceptés :&#10;&#10;4 Lightning Bolt&#10;4x Goblin Guide&#10;4 Monastery Swiftspear (M15) 123&#10;&#10;Deck&#10;4 Eidolon of the Great Revel&#10;...&#10;&#10;Sideboard&#10;2 Searing Blood"
+    ></textarea>
+    <div class="flex gap-3 mt-4">
+      <button
+        onclick="runAnalysis()"
+        class="flex-1 py-3 rounded-xl font-bold text-sm transition"
+        style="background:#c9a84c; color:#0d0f1a;"
+        onmouseover="this.style.background='#e8c96c'" onmouseout="this.style.background='#c9a84c'"
+      >
+        ⚔️ Analyser le deck
+      </button>
+      <button
+        onclick="loadExample()"
+        class="px-5 py-3 rounded-xl text-sm border transition"
+        style="background:#1e2436; border-color:#2a2f45; color:#94a3b8;"
+      >
+        Exemple
       </button>
     </div>
+    <div id="errorBox" class="hidden mt-3 p-3 rounded-xl border text-sm" style="background:#450a0a80; border-color:#991b1b; color:#fca5a5;"></div>
+  </div>
+  <p class="text-center text-xs mt-4" style="color:#374151">
+    Formats supportés : Modern · Pioneer · Standard · Legacy · Vintage · Commander
+  </p>
+</div>
+
+<!-- Result -->
+<div id="resultSection" class="hidden max-w-5xl mx-auto space-y-6">
+
+  <!-- Header card -->
+  <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
+    <div class="flex flex-wrap items-center gap-3 mb-3">
+      <h2 id="r-archetype" class="text-2xl font-bold" style="color:#c9a84c"></h2>
+      <span id="r-format" class="text-xs font-semibold px-3 py-1 rounded-full border" style="background:#2a2f45; color:#cbd5e1; border-color:#3a4060"></span>
+      <span id="r-tier" class="text-xs font-semibold px-3 py-1 rounded-full border"></span>
+      <div id="r-colors" class="flex gap-1"></div>
+    </div>
+    <p id="r-meta" class="text-slate-300 leading-relaxed"></p>
   </div>
 
+  <!-- Cards + Game plan -->
+  <div class="grid md:grid-cols-2 gap-6">
+    <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
+      <h3 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color:#c9a84c">Cartes du deck</h3>
+      <div id="r-cards" class="flex flex-wrap gap-2"></div>
+    </div>
+    <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
+      <h3 class="text-sm font-semibold uppercase tracking-wider mb-4" style="color:#c9a84c">Plan de jeu</h3>
+      <p id="r-plan" class="text-slate-300 text-sm leading-relaxed"></p>
+    </div>
+  </div>
+
+  <!-- Forces + Faiblesses -->
+  <div class="grid md:grid-cols-2 gap-6">
+    <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
+      <h3 class="text-sm font-semibold uppercase tracking-wider mb-4 text-green-400">Forces</h3>
+      <ul id="r-forces" class="space-y-2"></ul>
+    </div>
+    <div class="rounded-2xl p-6 border" style="background:#151827; border-color:#2a2f45">
+      <h3 class="text-sm font-semibold uppercase tracking-wider mb-4 text-red-400">Faiblesses</h3>
+      <ul id="r-weaknesses" class="space-y-2"></ul>
+    </div>
+  </div>
+
+  <div class="text-center">
+    <button onclick="reset()" class="px-6 py-3 rounded-xl font-medium border transition" style="background:#2a2f45; border-color:#3a4060; color:#cbd5e1;">
+      ← Analyser un autre deck
+    </button>
+  </div>
+</div>
+
 <script>
-  const TIER_CLASSES = {
-    'tier 1': { bg: '#14532d80', text: '#86efac', border: '#15803d' },
-    'tier 2': { bg: '#1e3a5f80', text: '#93c5fd', border: '#1d4ed8' },
-    'tier 3': { bg: '#71350080', text: '#fde047', border: '#a16207' },
-    'fringe':  { bg: '#1e293b',   text: '#94a3b8', border: '#475569' },
-  };
+// ──────────────────────────────────────────────────────────────────────────────
+// BASE DE DONNÉES DES ARCHÉTYPES
+// ──────────────────────────────────────────────────────────────────────────────
+const ARCHETYPES = [
+  // ═══════════ MODERN ═══════════
+  {
+    name: 'Burn', format: 'Modern', tier: 'Tier 1', colors: ['R'],
+    keyCards: ['Lightning Bolt','Goblin Guide','Eidolon of the Great Revel','Monastery Swiftspear','Lava Spike','Shard Volley','Skullcrack','Light Up the Stage','Boros Charm','Inspiring Vantage','Sacred Foundry','Rift Bolt'],
+    minMatches: 3,
+    meta: 'Burn est un pilier indétrônable de Modern. Très consistant grâce à une redondance maximale, il est Tier 1 dans tout méta. Bon contre les decks combo lents, il souffre surtout du lifegain et des créatures à 4+ toughness.',
+    plan: 'Infliger 20 dégâts en 3–4 tours via sorts directs et créatures avec haste. Monastery Swiftspear prend +1/+0 à chaque sort lancé. L\'objectif est de ne jamais laisser l\'adversaire stabiliser : gérer le lifegain est la priorité absolue. Boros Charm protège ou inflige 4 dégâts pour 2 mana.',
+    forces: ['Clock ultra-rapide, victoire possible dès le tour 3','Très peu sensible aux wipes et dés-compteurs','Extrêmement consistant et redondant'],
+    weaknesses: ['Lifegain (Kor Firewalker, Auriok Champion) est dévastateur','Peu de ressources en fin de partie','Mauvais contre les decks avec de nombreux bloqueurs à grosse toughness']
+  },
+  {
+    name: 'Hammer Time', format: 'Modern', tier: 'Tier 1', colors: ['W','U'],
+    keyCards: ["Colossus Hammer","Sigarda's Aid","Puresteel Paladin","Ornithopter","Memnite","Springleaf Drum","Urza's Saga","Inkmoth Nexus","Esper Sentinel","Shadowspear"],
+    minMatches: 3,
+    meta: 'Hammer Time est l\'un des decks les plus redoutés de Modern, capable de kill dès le tour 2. Tier 1 solide, il est vulnérable aux enchantement/artifact removals mais dévastateur sans réponse.',
+    plan: 'Équiper gratuitement un Colossus Hammer (+10/+10) sur un Ornithopter volant via Sigarda\'s Aid ou Puresteel Paladin. Attaque pour 11 au combat. Inkmoth Nexus permet de tuer par poison (10 counters) et contourne le lifegain. Urza\'s Saga cherche Hammer ou Springleaf Drum.',
+    forces: ['Kill tour 2 régulier sans réponse adverse','Double menace : dégâts normaux + poison via Inkmoth','Urza\'s Saga génère des tokens et tutorie les pièces clés'],
+    weaknesses: ['Très vulnérable aux enchantement/artifact destructions','Board presque vide sans le combo','Perturbé tôt, difficile de reconstruire']
+  },
+  {
+    name: 'Amulet Titan', format: 'Modern', tier: 'Tier 1', colors: ['G','U'],
+    keyCards: ["Amulet of Vigor","Primeval Titan","Simic Growth Chamber","Azusa, Lost but Seeking","Arboreal Grazer","Tolaria West","Cavern of Souls","Summoner's Pact","Dryad of the Ilysian Grove","Sunhome, Fortress of the Legion"],
+    minMatches: 3,
+    meta: 'Amulet Titan est le combo-ramp dominant de Modern. Avec Amulet of Vigor et les terres bounce, il peut poser Primeval Titan dès le tour 2–3. Tier 1 stable, très fort dans les mains expérimentées.',
+    plan: 'Amulet of Vigor + terres bounce génèrent du mana exponentiellement. Primeval Titan cherche Slayers\' Stronghold (haste) et Boros Garrison pour attaquer dès le tour de la pose. Sans Amulet, ramp classique vers T4. Tolaria West tutorie les terres ou Pact of Negation.',
+    forces: ['Titan en jeu dès le tour 2–3 dans le meilleur cas','Plusieurs plans de victoire selon la pioche','Très bon contre les decks créatures mid-range'],
+    weaknesses: ['Très sensible aux enchantements sur les terres (Blood Moon)','Dépendant des terres, sensible au Strip Mine et Wasteland','Courbe d\'apprentissage très élevée']
+  },
+  {
+    name: 'UR Murktide', format: 'Modern', tier: 'Tier 1', colors: ['U','R'],
+    keyCards: ["Murktide Regent","Dragon's Rage Channeler","Ledger Shredder","Expressive Iteration","Consider","Counterspell","Lightning Bolt","Fiery Islet","Ragavan, Nimble Pilferer","Unholy Heat"],
+    minMatches: 3,
+    meta: 'UR Murktide est le deck tempo de référence en Modern. Alliant disruption, cantrips efficaces et grosses créatures, il est Tier 1 et excellent en mains expérimentées. Domine les mirrors et les decks linéaires.',
+    plan: 'Perturber l\'adversaire avec contresorts et removal tout en remplissant le cimetière via DRC et Ledger Shredder pour poser un Murktide Regent géant dès le tour 3–4. Ragavan T1 est l\'ouverture parfaite : pille et génère des trésors. Unholy Heat retire quasi tout pour 1 mana avec délire.',
+    forces: ['Très flexible : peut jouer aggro ou contrôle selon les besoins','Murktide devient rapidement une menace à 8/8+ difficile à répondre','Excellent contre les decks linéaires et en miroir'],
+    weaknesses: ['Faible contre les decks très rapides (Burn, Hammer)','Dépendant du cimetière, sensible à l\'exile','Performance très liée au niveau de jeu']
+  },
+  {
+    name: 'Yawgmoth', format: 'Modern', tier: 'Tier 2', colors: ['B','G'],
+    keyCards: ["Yawgmoth, Thran Physician","Young Wolf","Strangleroot Geist","Grist, the Hunger Tide","Chord of Calling","Eldritch Evolution","Blood Artist","Zulaport Cutthroat","Hapatra, Vizier of Poisons"],
+    minMatches: 3,
+    meta: 'Yawgmoth est un combo-midrange solide en Modern. Avec Yawgmoth + 2 créatures undying, il génère une boucle infinie de dégâts. Tier 2, très bon contre les decks créatures, faible contre la disruption ciblée.',
+    plan: 'Assembler Yawgmoth + 2 créatures undying (Young Wolf + Strangleroot Geist) + Blood Artist pour wincon infini : sacrifier l\'undying à Yawgmoth, il revient avec +1/+1, sacrifier l\'autre, boucle infinie. Chord of Calling et Eldritch Evolution tuturisent les pièces. Sans combo, plan B midrange creatures.',
+    forces: ['Combo difficile à intérupter une fois en place','Yawgmoth seul contrôle toute une board de créatures','Plan B solide avec les créatures undying'],
+    weaknesses: ['Perd contre la disruption ciblant Yawgmoth','Yawgmoth coûte beaucoup de vie à utiliser','Lent contre les decks très rapides (Burn)']
+  },
+  {
+    name: 'Tron', format: 'Modern', tier: 'Tier 2', colors: ['G'],
+    keyCards: ["Urza's Tower","Urza's Mine","Urza's Power Plant","Karn Liberated","Ugin, the Spirit Dragon","Wurmcoil Engine","Expedition Map","Chromatic Sphere","Chromatic Star","Ancient Stirrings","Sylvan Scrying"],
+    minMatches: 3,
+    meta: 'Mono Green Tron est le deck big mana de référence en Modern. Assembler les 3 terres Tron permet de jouer des sorts à 7 mana dès le tour 3. Tier 2 stable, excellent contre les decks mid-range et contrôle.',
+    plan: 'Assembler les 3 terres Tron (Tower + Mine + Power Plant = 7 mana) via Expedition Map et Sylvan Scrying. Une fois assemblé, jouer Karn Liberated ou Ugin pour contrôler la partie. Chromatic Sphere/Star fixe le mana en attendant et remplace elle-même.',
+    forces: ['Mana exponentiel, joue des menaces imbattables dès le tour 3','Karn Liberated est l\'une des meilleures planeswalker de Modern','Très bon contre tous les decks lents'],
+    weaknesses: ['Très lent contre Burn et les decks aggro rapides','Sanguin à la disruption des terres (Blood Moon, Spreading Seas)','Peu interactif, peut perdre contre des combos rapides']
+  },
+  {
+    name: 'Living End', format: 'Modern', tier: 'Tier 2', colors: ['B','R','G'],
+    keyCards: ["Living End","Shardless Agent","Violent Outburst","Street Wraith","Grief","Subtlety","Curator of Mysteries","Architects of Will","Monstrous Carabid","Deadshot Minotaur"],
+    minMatches: 3,
+    meta: 'Living End est un deck combo cascade. Il cycle des créatures puis les ramène toutes avec Living End via cascade. Très puissant en méta ouverte, totalement détruit par la disruption de cimetière.',
+    plan: 'Cycler des créatures (Street Wraith gratuit, Curator of Mysteries, Monstrous Carabid) pour remplir le cimetière. Puis cascader via Shardless Agent (3 mana) ou Violent Outburst (instant !) pour résoudre Living End gratuitement, ramenant toutes les créatures cycled. Grief T1 perturbe la main adverse.',
+    forces: ['Combo instant possible via Violent Outburst (non répondable au sorcery speed)','Grief T1 est une ouverture dévastatrice','Mass reanimate permet de revenir d\'une position difficile'],
+    weaknesses: ['Très vulnérable à la disruption de cimetière (Rest in Peace, Leyline of the Void)','Peu de plan B si Living End est counté','Faible si l\'adversaire n\'a pas de créatures (board vide à ramener)']
+  },
+  {
+    name: "Death's Shadow", format: 'Modern', tier: 'Tier 2', colors: ['B','G','R'],
+    keyCards: ["Death's Shadow","Scourge of the Skyclaves","Thoughtseize","Street Wraith","Mishra's Bauble","Temur Battle Rage","Unholy Heat","Stubborn Denial","Ragavan, Nimble Pilferer"],
+    minMatches: 3,
+    meta: 'Death\'s Shadow est un deck aggro-tempo qui utilise sa propre vie comme ressource pour poser des créatures géantes pour 1 mana. Tier 2, récompense une excellente connaissance du format.',
+    plan: 'Baisser sa propre vie via fetchlands, Thoughtseize (-2 vie) et Street Wraith (cycle pour -2 vie) pour que Death\'s Shadow et Scourge of the Skyclaves deviennent de grosses créatures. Finir avec Temur Battle Rage pour le double strike. Stubborn Denial à 1 mana protège le plan.',
+    forces: ['Créatures géantes pour un coût dérisoire','Stubborn Denial est un des meilleurs counter pour 1 mana','Très flexible selon les couleurs splash choisies'],
+    weaknesses: ['Baisser sa vie est suicidaire contre Burn','Dépendant des fetchlands pour réduire la vie','Peut perdre contre lui-même si mal séquencé']
+  },
+  {
+    name: 'UW Control', format: 'Modern', tier: 'Tier 2', colors: ['W','U'],
+    keyCards: ["Solitude","Counterspell","Teferi, Hero of Dominaria","Teferi, Time Raveler","Supreme Verdict","Snapcaster Mage","Force of Negation","Prismatic Ending","Kaheera, the Orphanguard","Hallowed Fountain"],
+    minMatches: 3,
+    meta: 'UW Control est le deck contrôle pur de Modern. Via des réponses efficaces et des planeswalker dominantes, il gagne la partie longue. Tier 2, récompense une excellente connaissance du format.',
+    plan: 'Survivre avec Solitude et Counterspell, stabiliser avec Supreme Verdict, puis gagner via Teferi Hero of Dominaria (brainstorm chaque tour, untap). Snapcaster Mage réutilise les meilleurs sorts. Teferi Time Raveler lock les sorcelleries adverses.',
+    forces: ['Solitude est parmi les meilleurs removals du format','Teferi Time Raveler ferme de nombreuses stratégies','Très fort dans les matchups longs contre tout'],
+    weaknesses: ['Lent face aux starts aggro très rapides','Mauvais contre Tron sans la bonne main','Nécessite une très grande maîtrise du deck et du format']
+  },
+  {
+    name: 'Hardened Scales', format: 'Modern', tier: 'Tier 2', colors: ['G'],
+    keyCards: ["Hardened Scales","Arcbound Ravager","Arcbound Worker","Ornithopter","Walking Ballista","Inkmoth Nexus","Urza's Saga","Animation Module","Steel Overseer","Hangarback Walker"],
+    minMatches: 3,
+    meta: 'Hardened Scales est un deck aggro-combo basé sur les artefacts. Chaque compteur +1/+1 est doublé par Hardened Scales, créant des créatures massives très rapidement. Tier 2, très bon contre les decks de créatures.',
+    plan: 'Hardened Scales double chaque compteur +1/+1 posé. Arcbound Ravager sacrifie des artefacts pour grossir et redistribue ses compteurs à la mort. Walking Ballista tire pour 0 et grossit avec des compteurs. Inkmoth Nexus pour la kill par poison.',
+    forces: ['Crée des créatures massives très rapidement','Walking Ballista est une menace flexible et removal','Urza\'s Saga cherche les pièces clés de l\'artefact'],
+    weaknesses: ['Wipes et artifact-destructions dévastateurs','Dépendant de Hardened Scales pour le fonctionnement optimal','Peu interactif sans le combo']
+  },
+  {
+    name: 'Infect', format: 'Modern', tier: 'Tier 2', colors: ['G','U'],
+    keyCards: ["Glistener Elf","Blighted Agent","Inkmoth Nexus","Become Immense","Might of Old Krosa","Vines of Vastwood","Scale Up","Mutagenic Growth","Crop Rotation"],
+    minMatches: 3,
+    meta: 'Infect cherche à infliger 10 counters poison (au lieu de 20 dégâts) pour gagner. Kill T2 possible, mais totalement détruit par le removal. Tier 2, peu consistant sans les bonnes pièces.',
+    plan: 'Poser Glistener Elf (T1) ou Blighted Agent (T2, unblockable), protéger avec Vines of Vastwood, puis pumper massivement pour infliger 10 counters poison en un combat. Become Immense donne +6/+6 pour 1 mana avec le cimetière rempli. Scale Up transforme la créature en 6/4 trample.',
+    forces: ['Kill T2 possible','Blighted Agent est impossible à bloquer','Immunité à certaines formes de lifegain (poison est séparé)'],
+    weaknesses: ['Un seul removal suffit à détruire le plan','Peu consistant : besoin des bonnes pièces','Faible contre les decks avec beaucoup d\'interaction']
+  },
 
-  function getTierStyle(tier) {
-    const key = Object.keys(TIER_CLASSES).find(k => tier.toLowerCase().includes(k));
-    return TIER_CLASSES[key] || TIER_CLASSES['fringe'];
+  // ═══════════ PIONEER ═══════════
+  {
+    name: 'Izzet Phoenix', format: 'Pioneer', tier: 'Tier 1', colors: ['U','R'],
+    keyCards: ["Arclight Phoenix","Thing in the Ice","Treasure Cruise","Fiery Impulse","Chart a Course","Pieces of the Puzzle","Consider","Galvanic Iteration","Ledger Shredder","Opt"],
+    minMatches: 3,
+    meta: 'Izzet Phoenix est le deck combo-tempo dominant de Pioneer. En enchaînant des sorts bon marché pour ramener des Arclight Phoenix depuis le cimetière, il crée une clock quasi impossible à gérer.',
+    plan: 'Jeter Arclight Phoenix dans le cimetière via les cantrips (Consider, Opt), puis le ramener en jouant 3 instants/éphémères en un tour. Thing in the Ice comme plan B : retourner en jouant 4 sorts pour wiper les petites créatures adverses. Treasure Cruise recharge la main.',
+    forces: ['Clock quasi impossible à stopper (Phoenix revient en boucle)','Thing in the Ice est une menace secondaire massive','Treasure Cruise recharge très efficacement pour 1 mana'],
+    weaknesses: ['Très vulnérable à la disruption de cimetière (Rest in Peace)','Peut être lent sans une bonne ouverture','Mauvais contre les decks avec beaucoup d\'exile']
+  },
+  {
+    name: 'Rakdos Midrange', format: 'Pioneer', tier: 'Tier 1', colors: ['B','R'],
+    keyCards: ["Bloodtithe Harvester","Fable of the Mirror-Breaker","Thoughtseize","Fatal Push","Graveyard Trespasser","Kalitas, Traitor of Ghet","Obliterating Bolt","Invoke Despair","Shakedown Heavy"],
+    minMatches: 3,
+    meta: 'Rakdos Midrange est le deck de référence de Pioneer depuis des années. Alliant disruption, removal efficace et créatures menaçantes, c\'est le deck le plus complet et le plus consistant du format.',
+    plan: 'Perturber la main adverse avec Thoughtseize T1, stabiliser avec removal (Fatal Push, Bloodtithe Harvester), et gagner avec des créatures efficaces. Fable of the Mirror-Breaker est la pièce centrale : génère des tokens, loote chaque tour, se transforme en Reflection of Kiki-Jiki.',
+    forces: ['Très bien équipé contre quasiment tous les matchups','Fable of the Mirror-Breaker génère un avantage de carte massif sur le long terme','Flexibilité maximale du sideboard pour couvrir toute la méta'],
+    weaknesses: ['Peut être dépassé par les combos très rapides','Fable est interdite dans d\'autres formats pour une raison','Miroir difficile : souvent le premier Thoughtseize est décisif']
+  },
+  {
+    name: 'Lotus Field Combo', format: 'Pioneer', tier: 'Tier 1', colors: ['G','U'],
+    keyCards: ["Lotus Field","Hidden Strings","Thespian's Stage","Pore Over the Pages","Sylvan Scrying","Vizier of Tumbling Sands","Strict Proctor","Emergent Ultimatum","Approach of the Second Sun"],
+    minMatches: 3,
+    meta: 'Lotus Combo est le deck combo de référence en Pioneer. Via Lotus Field et Hidden Strings, il génère un mana infini pour finir le jeu. Difficile à interrompre sans la bonne réponse au bon moment.',
+    plan: 'Assembler Lotus Field + Hidden Strings : jouer Hidden Strings en ciphrant sur une créature, detapper Lotus Field deux fois par tour pour générer +6 mana net. Pore Over the Pages et Vizier of Tumbling Sands accélèrent la recherche. Finir avec Approach of the Second Sun ou Emergent Ultimatum.',
+    forces: ['Combo difficile à intérupter sans Damping Sphere','Peut assembler le combo dès le tour 4 régulièrement','Très peu sensible aux créatures et aux combats'],
+    weaknesses: ['Très sensible à Damping Sphere et Spreading Seas','Lent contre les decks aggro très rapides','Totalement passif : laisse l\'adversaire jouer librement en attendant']
+  },
+  {
+    name: 'Azorius Spirits', format: 'Pioneer', tier: 'Tier 2', colors: ['W','U'],
+    keyCards: ["Mausoleum Wanderer","Rattlechains","Selfless Spirit","Spectral Sailor","Spell Queller","Supreme Phantom","Shacklegeist","Curious Obsession","Collected Company","Brazen Borrower"],
+    minMatches: 3,
+    meta: 'Azorius Spirits est le deck aggro-tempo le plus consistant de Pioneer. Via ses esprits synergiques et Spell Queller, il crée une horloge difficile à gérer. Tier 2 solide, très bon contre les decks slow.',
+    plan: 'Développer une board d\'esprits synergiques : Supreme Phantom pumpe tous, Rattlechains donne flash à tous, Mausoleum Wanderer taxe les sorts. Spell Queller counter un sort clé et représente une menace. Collected Company recharge la board en instant speed.',
+    forces: ['Selfless Spirit protège la board des wipes','Spell Queller est une disruption ET une menace simultanément','Collected Company recharge très efficacement la board en flash'],
+    weaknesses: ['Vulnérable à l\'exile (Spell Queller restitue la carte si tué)','Faible contre les decks avec beaucoup de removal ciblé','Mauvais contre les decks très agressifs T1–T2']
+  },
+  {
+    name: 'Amalia Combo', format: 'Pioneer', tier: 'Tier 2', colors: ['W','B','G'],
+    keyCards: ["Amalia Benavides Aguirre","Wildgrowth Walker","Jadelight Ranger","Elvish Mystic","Llanowar Elves","Voice of Resurgence","Collected Company","Thoughtseize","Fatal Push"],
+    minMatches: 3,
+    meta: 'Amalia Combo cherche à assembler Amalia + Wildgrowth Walker pour une boucle infinie d\'explore qui wipe la board. Tier 2 avec un plan B aggro explore très solide.',
+    plan: 'Assembler Amalia Benavides Aguirre + Wildgrowth Walker : chaque explore d\'Amalia déclenche Wildgrowth Walker, qui la grossit, elle explore à nouveau. La boucle wipe toute la board et laisse une Amalia massive. Collected Company cherche les deux pièces. Thoughtseize protège le combo.',
+    forces: ['Combo inattendu et rapide à assembler','Plan B aggro explore très solide et consistent','Collected Company cherche simultanément les deux pièces'],
+    weaknesses: ['Un removal sur Amalia ou Wildgrowth Walker interrompt le combo','Dépendant d\'une ouverture avec les deux pièces','Faible contre les decks avec exile du cimetière']
+  },
+  {
+    name: 'Mono Green Devotion', format: 'Pioneer', tier: 'Tier 2', colors: ['G'],
+    keyCards: ["Nykthos, Shrine to Nyx","Cavalier of Thorns","Old-Growth Troll","Kiora, Behemoth Beckoner","Llanowar Elves","Elvish Mystic","Storm the Festival","Karn, the Great Creator","Voracious Hydra"],
+    minMatches: 3,
+    meta: 'Mono Green Devotion utilise Nykthos, Shrine to Nyx pour générer un mana exponentiel et jouer des menaces massives. Tier 2 stable, très bon contre les decks créatures et midrange.',
+    plan: 'Développer rapidement la dévotion verte via les elfs et Old-Growth Troll pour que Nykthos génère 6–10+ mana vert. Storm the Festival cherche 2 permanents gratuits. Karn, the Great Creator tutorie des artefacts depuis le sideboard. Cavalier of Thorns rampe et réanime.',
+    forces: ['Mana exponentiel crée des situations inratables','Karn tutorie n\'importe quelle pièce depuis le sideboard','Très bon contre les decks créatures mid-range'],
+    weaknesses: ['Très sensible à la disruption de mana (Damping Sphere)','Peu interactif avec la main adverse','Mauvais contre les decks aggro très rapides T1–T2']
+  },
+
+  // ═══════════ STANDARD ═══════════
+  {
+    name: 'Domain Ramp', format: 'Standard', tier: 'Tier 1', colors: ['W','U','B','R','G'],
+    keyCards: ["Atraxa, Grand Unifier","Sunfall","Temporary Lockdown","Up the Beanstalk","Nissa, Who Shakes the World","Sundown Pass","Adarkar Wastes","Restless Anchorage","Leyline Binding"],
+    minMatches: 2,
+    meta: 'Domain Ramp est le deck dominant du Standard actuel (Duskmourn). Grâce à Up the Beanstalk et aux meilleures cartes de chaque couleur, c\'est le deck le plus puissant et le plus consistent du format.',
+    plan: 'Survivre avec Temporary Lockdown et Sunfall, ramp vers Atraxa qui récupère toutes les grosses cartes depuis les 7 premières cartes. Up the Beanstalk pioche 1 carte à chaque sort à 3+ mana joué (wipes, Atraxa, etc.). Leyline Binding exile n\'importe quoi pour 1 mana avec le domain.',
+    forces: ['Accès aux meilleures cartes de toutes les couleurs','Up the Beanstalk est le meilleur enchantement du format','Atraxa est une menace quasi impossible à gérer seule'],
+    weaknesses: ['Lent contre les decks aggro très rapides (premier tour vide)','Beaucoup de terres qui entrent tapped ralentissent','Mauvais contre la disruption de main en début de partie']
+  },
+  {
+    name: 'Esper Midrange', format: 'Standard', tier: 'Tier 1', colors: ['W','U','B'],
+    keyCards: ["Raffine, Scheming Seer","Wedding Announcement","Sheoldred, the Apocalypse","Sunfall","Kaito Shizuki","Cut Down","Make Disappear","Spara's Headquarters","Faerie Mastermind"],
+    minMatches: 2,
+    meta: 'Esper Midrange est le deck contrôle-midrange dominant de Standard. Raffine et Wedding Announcement génèrent un avantage massif, et Sheoldred gagne les combats de vita seule.',
+    plan: 'Raffine T3 filtre la main et connive chaque attaque. Wedding Announcement génère des tokens et pioche. Sheoldred est une clock et un drain simultanément contre tout deck qui pioche. Sunfall wipe tout sauf Sheoldred. Faerie Mastermind copie la pioche adverse.',
+    forces: ['Raffine est quasi impossible à gérer sans réponse immédiate','Sheoldred est une clock ET un drain en même temps','Excellente base de removal et de contresorts disponibles'],
+    weaknesses: ['Lent contre les decks aggro très rapides (T1-T2)','Dépendant des 3 couleurs (terres tapped problématiques)','Mauvais contre les decks avec beaucoup de discard']
+  },
+  {
+    name: 'Mono-Red Aggro', format: 'Standard', tier: 'Tier 2', colors: ['R'],
+    keyCards: ["Kumano Faces Kakkazan","Rabbit Battery","Monastery Swiftspear","Play with Fire","Lightning Strike","Feldon, Ronom Excavator","Squee, Dubious Monarch","Rampaging Raptor","Nahiri's Warcrafting"],
+    minMatches: 2,
+    meta: 'Mono Red Aggro est le deck aggro le plus rapide de Standard. Très consistant grâce à la redondance, il peut tuer dès le tour 4–5 et contourne les réponses adverses par la vitesse pure.',
+    plan: 'Kumano T1 est l\'ouverture parfaite : saga qui pumpe, exile les créatures tuées, devient une 3/3 haste. Développer des créatures à haste et des sorts directs. Squee génère de la valeur en fin de partie quand la main est vide.',
+    forces: ['Très rapide, peu de temps pour l\'adversaire de se préparer','Très consistant avec beaucoup de redondance','Facile à jouer et à sideboard'],
+    weaknesses: ['Peu de ressources en fin de partie (main vide au tour 5)','Vulnérable aux wipes','Mauvais contre le lifegain massif']
+  },
+  {
+    name: 'Boros Convoke', format: 'Standard', tier: 'Tier 2', colors: ['W','R'],
+    keyCards: ["Gleeful Demolition","Knight-Errant of Eos","Venerated Loxodon","Imodane's Recruiter","Resolute Reinforcements","Wojek Investigator","Novice Inspector","Sunbaked Canyon","Inspiring Vantage"],
+    minMatches: 2,
+    meta: 'Boros Convoke utilise ses nombreux tokens pour convoquer des créatures massives très tôt. Knight-Errant of Eos T3 est l\'objectif central, générant encore plus de tokens pour une board imbattable.',
+    plan: 'Créer des tokens via Gleeful Demolition (artefact → 3 tokens), Resolute Reinforcements et Novice Inspector. Utiliser ces tokens pour convoquer Knight-Errant of Eos (T3 avec 3 tokens) ou Venerated Loxodon. Knight-Errant génère d\'autres tokens en tutorisant les créatures convoke.',
+    forces: ['Board développée massivement dès le tour 3','Knight-Errant est une valeur récurrente difficile à gérer','Peut convoquer des menaces même avec peu de mana disponible'],
+    weaknesses: ['Très vulnérable aux wipes (nombreuses petites créatures)','Dépendant des tokens pour convoquer efficacement','Mauvais contre les decks avec beaucoup de blockers et de removal instantané']
+  },
+
+  // ═══════════ LEGACY ═══════════
+  {
+    name: 'Izzet Delver', format: 'Legacy', tier: 'Tier 1', colors: ['U','R'],
+    keyCards: ["Delver of Secrets","Murktide Regent","Dragon's Rage Channeler","Daze","Force of Will","Lightning Bolt","Brainstorm","Ponder","Wasteland","Volcanic Island","Expressive Iteration"],
+    minMatches: 4,
+    meta: 'Izzet Delver est le deck tempo de référence en Legacy depuis des années. La combinaison Force of Will, Daze et Wasteland avec des créatures efficaces crée un deck quasi parfait du format.',
+    plan: 'Poser Delver ou DRC en T1, développer une menace efficace, et maintenir la pression avec les free spells (Force of Will, Daze) et Wasteland pour limiter le mana adverse. Murktide comme finisseur. Ne jamais laisser l\'adversaire jouer ses sorts clés.',
+    forces: ['Free spells permettent de ne jamais tapper son mana pour interrompre','Wasteland détruit la fixing adverse dès T1','Très consistant grâce à Brainstorm et Ponder'],
+    weaknesses: ['Faible contre les decks qui jouent par-dessus les counters (Show and Tell)','Mauvais contre Blood Moon (détruit les dual lands)','Peu de ressources contre une board large établie']
+  },
+  {
+    name: 'Reanimator', format: 'Legacy', tier: 'Tier 1', colors: ['U','B'],
+    keyCards: ["Griselbrand","Reanimate","Animate Dead","Entomb","Exhume","Dark Ritual","Chancellor of the Annex","Grief","Iona, Shield of Emeria","Unmask"],
+    minMatches: 3,
+    meta: 'Reanimator est le deck combo le plus rapide de Legacy, capable de poser Griselbrand dès le tour 1 via Dark Ritual. Très puissant en méta ouverte mais totalement détruit par le cimetière hate.',
+    plan: 'T1 : Dark Ritual + Entomb (cherche Griselbrand dans le cimetière) + Reanimate ou Animate Dead. Griselbrand pioche 7 cartes pour 7 vie, protéger avec Force of Will, redessiner jusqu\'à la victoire. Chancellor of the Annex en opening ralentit l\'adversaire d\'un mana.',
+    forces: ['Kill T1 régulier sans réponse','Griselbrand pioche 14+ cartes quand en jeu','Très difficile à arrêter sans disruption de cimetière préemptive'],
+    weaknesses: ['Très vulnérable à Rest in Peace, Leyline of the Void','Peu de plan B solide sans le combo','Faible contre les contresorts empilés']
+  },
+
+  // ═══════════ COMMANDER ═══════════
+  {
+    name: 'cEDH Combo', format: 'Commander', tier: 'Tier 1', colors: ['U','B'],
+    keyCards: ["Thassa's Oracle","Demonic Consultation","Tainted Pact","Ad Nauseam","Dockside Extortionist","Food Chain","Hermit Druid","Blind Obedience","Rhystic Study","Mystic Remora"],
+    minMatches: 2,
+    meta: 'cEDH Combo cherche à gagner le plus rapidement possible via des combos 2 cartes. Thassa\'s Oracle + Consultation reste le combo de référence en Commander compétitif.',
+    plan: 'Développer le mana rapidement via les mox, Sol Ring et rituels. Chercher le combo via les tuteurs (Demonic Tutor, Vampiric Tutor). Résoudre Demonic Consultation en nommant une carte absente → deck entier exilé, Thassa\'s Oracle gagne. Perturber les adversaires tout en protégeant son combo.',
+    forces: ['Peut gagner dès le tour 2–3','Thassa\'s Oracle est quasi impossible à répondre correctement','Très difficile à contrer sans la bonne interaction forcée'],
+    weaknesses: ['Nécessite la bonne interaction au bon moment','Vulnérable au stax agressif (Sphere of Resistance, Narset)','Format multijoueur rend les combos plus difficiles à résoudre contre 3 adversaires']
+  },
+];
+
+// ──────────────────────────────────────────────────────────────────────────────
+// PARSE DU DECK LIST
+// ──────────────────────────────────────────────────────────────────────────────
+function parseDeck(text) {
+  const cards = {};
+  const lines = text.split('\n');
+  let inSideboard = false;
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || t.startsWith('//')) continue;
+    if (['Sideboard', 'Commander', 'Companion'].includes(t)) { inSideboard = true; continue; }
+    if (t === 'Deck') { inSideboard = false; continue; }
+    if (inSideboard) continue;
+    const match = t.match(/^(\d+)x?\s+([^(]+?)(?:\s+\([^)]+\).*)?$/);
+    if (match) {
+      const qty = parseInt(match[1]);
+      const name = match[2].trim();
+      cards[name] = (cards[name] || 0) + qty;
+    }
   }
+  return cards;
+}
 
-  // Load saved key
-  window.addEventListener('DOMContentLoaded', () => {
-    const saved = localStorage.getItem('anthropic_key');
-    if (saved) document.getElementById('apiKey').value = saved;
+// ──────────────────────────────────────────────────────────────────────────────
+// DÉTECTION D'ARCHÉTYPE
+// ──────────────────────────────────────────────────────────────────────────────
+function detectArchetype(cards) {
+  const cardNames = Object.keys(cards).map(n => n.toLowerCase());
+
+  let bestMatch = null;
+  let bestScore = -1;
+
+  for (const arch of ARCHETYPES) {
+    let matched = 0;
+    for (const kc of arch.keyCards) {
+      if (cardNames.includes(kc.toLowerCase())) matched++;
+    }
+    if (matched >= arch.minMatches) {
+      const score = matched / arch.keyCards.length;
+      if (score > bestScore) { bestScore = score; bestMatch = arch; }
+    }
+  }
+  return bestMatch;
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// DÉTECTION DES COULEURS
+// ──────────────────────────────────────────────────────────────────────────────
+const COLOR_LANDS = {
+  W: ['Plains','Hallowed Fountain','Sacred Foundry','Godless Shrine','Flooded Strand','Windswept Heath','Inspiring Vantage','Glacial Fortress','Sundown Pass','Spara\'s Headquarters','Temple Garden','Savannah','Tundra','Plateau','Scrubland'],
+  U: ['Island','Hallowed Fountain','Watery Grave','Steam Vents','Breeding Pool','Flooded Strand','Polluted Delta','Adarkar Wastes','Restless Anchorage','Volcanic Island','Underground Sea','Tropical Island','Tundra'],
+  B: ['Swamp','Watery Grave','Blood Crypt','Godless Shrine','Overgrown Tomb','Polluted Delta','Bloodstained Mire','Sulfurous Springs','Underground Sea','Scrubland','Badlands','Bayou'],
+  R: ['Mountain','Blood Crypt','Steam Vents','Stomping Ground','Sacred Foundry','Bloodstained Mire','Wooded Foothills','Sunbaked Canyon','Inspiring Vantage','Volcanic Island','Plateau','Badlands','Taiga'],
+  G: ['Forest','Temple Garden','Stomping Ground','Breeding Pool','Overgrown Tomb','Windswept Heath','Wooded Foothills','Llanowar Wastes','Spara\'s Headquarters','Savannah','Tropical Island','Taiga','Bayou'],
+};
+
+const COLOR_CARDS = {
+  W: ['Monastery Swiftspear','Puresteel Paladin','Selfless Spirit','Supreme Verdict','Solitude','Knight-Errant of Eos','Venerated Loxodon','Wedding Announcement','Teferi, Hero of Dominaria'],
+  U: ['Counterspell','Force of Will','Daze','Brainstorm','Ponder','Consider','Murktide Regent','Thing in the Ice','Arclight Phoenix','Snapcaster Mage','Teferi, Time Raveler'],
+  B: ['Thoughtseize','Fatal Push','Dark Ritual','Reanimate','Death\'s Shadow','Griselbrand','Sheoldred, the Apocalypse','Invoke Despair','Grief','Cut Down'],
+  R: ['Lightning Bolt','Goblin Guide','Eidolon of the Great Revel','Lava Spike','Dragon\'s Rage Channeler','Ragavan, Nimble Pilferer','Fable of the Mirror-Breaker','Kumano Faces Kakkazan','Play with Fire'],
+  G: ['Amulet of Vigor','Primeval Titan','Hardened Scales','Glistener Elf','Arbor Elf','Llanowar Elves','Elvish Mystic','Nykthos, Shrine to Nyx','Ancient Stirrings','Wildgrowth Walker'],
+};
+
+function detectColors(cards) {
+  const found = new Set();
+  const lower = Object.keys(cards).map(n => n.toLowerCase());
+  for (const [color, lands] of Object.entries(COLOR_LANDS)) {
+    for (const land of lands) {
+      if (lower.includes(land.toLowerCase())) { found.add(color); break; }
+    }
+  }
+  for (const [color, cds] of Object.entries(COLOR_CARDS)) {
+    for (const card of cds) {
+      if (lower.includes(card.toLowerCase())) { found.add(color); break; }
+    }
+  }
+  const order = ['W','U','B','R','G'];
+  return order.filter(c => found.has(c));
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// ANALYSE GÉNÉRIQUE (archétype inconnu)
+// ──────────────────────────────────────────────────────────────────────────────
+function genericAnalysis(cards, colors) {
+  const total = Object.values(cards).reduce((a, b) => a + b, 0);
+  const colorNames = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert' };
+  const colorStr = colors.length ? colors.map(c => colorNames[c]).join('/') : 'inconnue';
+  return {
+    name: 'Deck Personnalisé',
+    format: total <= 60 ? 'Standard/Pioneer/Modern' : 'Commander',
+    tier: 'Non classé',
+    colors,
+    meta: `Aucun archétype connu détecté pour ce deck ${colorStr}. Il s\'agit peut-être d\'un deck personnalisé, homebrew, ou d\'un format moins couvert.`,
+    plan: `Deck de ${total} cartes en couleur(s) ${colorStr}. Pour une analyse précise, assurez-vous que les noms des cartes sont en anglais et correspondent exactement aux noms officiels.`,
+    forces: ['Deck unique, potentiellement imprévisible pour l\'adversaire','Peut être adapté à un méta local spécifique','Liberté de construction totale'],
+    weaknesses: ['Pas de données méta disponibles pour ce deck','Consistance potentiellement plus faible qu\'un archétype établi','Difficile à optimiser sans référence de base']
+  };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// TIER STYLES
+// ──────────────────────────────────────────────────────────────────────────────
+const TIER_STYLES = {
+  'tier 1': { bg:'#14532d80', text:'#86efac', border:'#15803d' },
+  'tier 2': { bg:'#1e3a5f80', text:'#93c5fd', border:'#1d4ed8' },
+  'tier 3': { bg:'#71350080', text:'#fde047', border:'#a16207' },
+  'fringe':  { bg:'#1e293b',   text:'#94a3b8', border:'#475569' },
+  'non classé': { bg:'#1e293b', text:'#94a3b8', border:'#475569' },
+};
+function getTierStyle(tier) {
+  const key = Object.keys(TIER_STYLES).find(k => tier.toLowerCase().includes(k));
+  return TIER_STYLES[key] || TIER_STYLES['non classé'];
+}
+
+const MANA_LABELS = { W:'W', U:'U', B:'B', R:'R', G:'G' };
+const MANA_COLORS = {
+  W:'background:#f9fafb;color:#1e293b',
+  U:'background:#1d4ed8;color:#fff',
+  B:'background:#312e81;color:#e2e8f0',
+  R:'background:#dc2626;color:#fff',
+  G:'background:#15803d;color:#fff',
+};
+
+// ──────────────────────────────────────────────────────────────────────────────
+// UI LOGIC
+// ──────────────────────────────────────────────────────────────────────────────
+function runAnalysis() {
+  const text = document.getElementById('deckInput').value.trim();
+  if (!text) { showError('Veuillez coller une liste de deck.'); return; }
+  hideError();
+
+  const cards = parseDeck(text);
+  const totalCards = Object.values(cards).reduce((a,b)=>a+b,0);
+  if (totalCards < 4) { showError('Deck trop court — ajoutez plus de cartes (minimum 4 lignes reconnues).'); return; }
+
+  const arch = detectArchetype(cards);
+  const colors = arch ? arch.colors : detectColors(cards);
+  const analysis = arch
+    ? { name: arch.name, format: arch.format, tier: arch.tier, colors, meta: arch.meta, plan: arch.plan, forces: arch.forces, weaknesses: arch.weaknesses }
+    : genericAnalysis(cards, colors);
+
+  renderResult(analysis, cards);
+}
+
+function renderResult(a, cards) {
+  document.getElementById('r-archetype').textContent = a.name;
+  document.getElementById('r-format').textContent = a.format;
+  document.getElementById('r-meta').textContent = a.meta;
+  document.getElementById('r-plan').textContent = a.plan;
+
+  const tierEl = document.getElementById('r-tier');
+  tierEl.textContent = a.tier;
+  const ts = getTierStyle(a.tier);
+  tierEl.style.cssText = `background:${ts.bg};color:${ts.text};border-color:${ts.border}`;
+
+  const colorsEl = document.getElementById('r-colors');
+  colorsEl.innerHTML = '';
+  (a.colors || []).forEach(c => {
+    const span = document.createElement('span');
+    span.textContent = MANA_LABELS[c];
+    span.style.cssText = `${MANA_COLORS[c]};display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;font-size:11px;font-weight:700`;
+    colorsEl.appendChild(span);
   });
 
-  function toggleKey() {
-    const input = document.getElementById('apiKey');
-    input.type = input.type === 'password' ? 'text' : 'password';
-  }
+  const cardsList = document.getElementById('r-cards');
+  cardsList.innerHTML = '';
+  const sorted = Object.entries(cards).sort((a,b)=>b[1]-a[1]).slice(0, 30);
+  sorted.forEach(([name, qty]) => {
+    const span = document.createElement('span');
+    span.innerHTML = `<span style="color:#c9a84c;font-weight:700">${qty}</span> ${esc(name)}`;
+    span.className = 'text-xs px-3 py-1.5 rounded-lg text-slate-300 border';
+    span.style.cssText = 'background:#1e2436;border-color:#2a2f45';
+    cardsList.appendChild(span);
+  });
 
-  function saveKey() {
-    const key = document.getElementById('apiKey').value.trim();
-    if (key) {
-      localStorage.setItem('anthropic_key', key);
-      showToast('Clé sauvegardée');
-    }
-  }
+  const forcesList = document.getElementById('r-forces');
+  forcesList.innerHTML = '';
+  (a.forces||[]).forEach(f => {
+    forcesList.innerHTML += `<li class="flex gap-2 text-sm text-slate-300"><span class="text-green-400 mt-0.5 shrink-0">✓</span>${esc(f)}</li>`;
+  });
 
-  function showToast(msg) {
-    const t = document.createElement('div');
-    t.textContent = msg;
-    t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#c9a84c;color:#0d0f1a;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px;z-index:9999;transition:opacity .4s';
-    document.body.appendChild(t);
-    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 2000);
-  }
+  const weaknesses = document.getElementById('r-weaknesses');
+  weaknesses.innerHTML = '';
+  (a.weaknesses||[]).forEach(f => {
+    weaknesses.innerHTML += `<li class="flex gap-2 text-sm text-slate-300"><span class="text-red-400 mt-0.5 shrink-0">✗</span>${esc(f)}</li>`;
+  });
 
-  function onDragOver(e) {
-    e.preventDefault();
-    const dz = document.getElementById('dropzone');
-    dz.style.borderColor = '#c9a84c';
-    dz.style.background = 'rgba(201,168,76,0.08)';
-  }
+  document.getElementById('inputSection').classList.add('hidden');
+  document.getElementById('resultSection').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
-  function onDragLeave() {
-    const dz = document.getElementById('dropzone');
-    dz.style.borderColor = '#2a2f45';
-    dz.style.background = '#151827';
-  }
+function reset() {
+  document.getElementById('resultSection').classList.add('hidden');
+  document.getElementById('inputSection').classList.remove('hidden');
+}
 
-  function onDrop(e) {
-    e.preventDefault();
-    onDragLeave();
-    const file = e.dataTransfer.files[0];
-    if (file) handleFile(file);
-  }
+function showError(msg) {
+  const b = document.getElementById('errorBox');
+  b.textContent = '⚠️ ' + msg;
+  b.classList.remove('hidden');
+}
+function hideError() {
+  document.getElementById('errorBox').classList.add('hidden');
+}
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
 
-  function onFileInput(e) {
-    const file = e.target.files[0];
-    if (file) handleFile(file);
-  }
+function loadExample() {
+  document.getElementById('deckInput').value = `Deck
+4 Lightning Bolt
+4 Goblin Guide
+4 Monastery Swiftspear
+4 Eidolon of the Great Revel
+4 Lava Spike
+4 Shard Volley
+4 Skullcrack
+4 Light Up the Stage
+4 Boros Charm
+4 Inspiring Vantage
+4 Sacred Foundry
+4 Sunbaked Canyon
+8 Mountain
 
-  function showError(msg) {
-    const box = document.getElementById('errorBox');
-    box.textContent = '⚠️ ' + msg;
-    box.classList.remove('hidden');
-  }
+Sideboard
+2 Searing Blood
+2 Skullcrack
+3 Path to Exile
+2 Rest in Peace
+2 Roiling Vortex
+2 Smash to Smithereens
+2 Sanctifier en-Vec`;
+  hideError();
+}
 
-  function hideError() {
-    document.getElementById('errorBox').classList.add('hidden');
-  }
-
-  function handleFile(file) {
-    hideError();
-    const key = (document.getElementById('apiKey').value || localStorage.getItem('anthropic_key') || '').trim();
-    if (!key) {
-      showError('Veuillez entrer votre clé API Anthropic ci-dessus.');
-      return;
-    }
-    if (!file.type.startsWith('image/')) {
-      showError('Veuillez sélectionner une image (PNG, JPG, etc.)');
-      return;
-    }
-    analyze(file, key);
-  }
-
-  function analyze(file, apiKey) {
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const dataUrl = e.target.result;
-      const base64 = dataUrl.split(',')[1];
-      const mediaType = file.type;
-      const previewUrl = URL.createObjectURL(file);
-
-      // Show loading
-      document.getElementById('uploadSection').classList.add('hidden');
-      document.getElementById('loadingSection').classList.remove('hidden');
-      document.getElementById('previewImg').src = previewUrl;
-
-      try {
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: {
-            'x-api-key': apiKey,
-            'anthropic-version': '2023-06-01',
-            'content-type': 'application/json',
-            'anthropic-dangerous-direct-browser-access': 'true',
-          },
-          body: JSON.stringify({
-            model: 'claude-opus-4-7',
-            max_tokens: 4096,
-            messages: [{
-              role: 'user',
-              content: [
-                {
-                  type: 'image',
-                  source: { type: 'base64', media_type: mediaType, data: base64 }
-                },
-                {
-                  type: 'text',
-                  text: `Tu es un expert Magic: The Gathering avec une connaissance encyclopédique des cartes, formats et de la méta compétitive actuelle (2024-2025).
-
-Analyse cette capture d'écran de cartes Magic: The Gathering.
-
-Réponds UNIQUEMENT avec un objet JSON valide (sans markdown, sans texte avant ou après) en respectant exactement cette structure :
-
-{
-  "cartes_identifiees": ["Nom exact de la carte 1", "Nom exact de la carte 2"],
-  "format": "Standard | Pioneer | Modern | Legacy | Vintage | Commander | Pauper | Inconnu",
-  "archetype": "Nom précis de l'archétype (ex: Burn, UW Control, Jund Midrange, Combo...)",
-  "position_meta": {
-    "tier": "Tier 1 | Tier 2 | Tier 3 | Fringe",
-    "description": "Explication détaillée de la position dans la méta actuelle, matchups favorables et défavorables vis-à-vis des decks populaires"
-  },
-  "plan_de_jeu": "Description complète du plan de jeu : comment le deck gagne, les séquences typiques, comment jouer selon l'adversaire (aggro/contrôle/combo), les cartes clés à protéger",
-  "forces": [
-    "Force 1 spécifique et concrète",
-    "Force 2 spécifique et concrète",
-    "Force 3 spécifique et concrète"
-  ],
-  "faiblesses": [
-    "Faiblesse 1 spécifique et concrète",
-    "Faiblesse 2 spécifique et concrète",
-    "Faiblesse 3 spécifique et concrète"
-  ]
-}`
-                }
-              ]
-            }]
-          })
-        });
-
-        if (!response.ok) {
-          const err = await response.json().catch(() => ({}));
-          throw new Error(err.error?.message || `Erreur API (${response.status})`);
-        }
-
-        const data = await response.json();
-        const text = data.content?.find(b => b.type === 'text')?.text?.trim() || '';
-        const match = text.match(/\{[\s\S]*\}/);
-        if (!match) throw new Error('Format de réponse invalide');
-
-        const analysis = JSON.parse(match[0]);
-        showResult(analysis, previewUrl);
-      } catch (err) {
-        document.getElementById('loadingSection').classList.add('hidden');
-        document.getElementById('uploadSection').classList.remove('hidden');
-        showError(err.message || 'Erreur inconnue');
-      }
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function showResult(a, previewUrl) {
-    document.getElementById('loadingSection').classList.add('hidden');
-
-    document.getElementById('archetype').textContent = a.archetype;
-    document.getElementById('format').textContent = a.format;
-    document.getElementById('metaDesc').textContent = a.position_meta.description;
-    document.getElementById('gamePlan').textContent = a.plan_de_jeu;
-    document.getElementById('resultPreview').src = previewUrl;
-
-    const tierEl = document.getElementById('tier');
-    const s = getTierStyle(a.position_meta.tier);
-    tierEl.textContent = a.position_meta.tier;
-    tierEl.style.background = s.bg;
-    tierEl.style.color = s.text;
-    tierEl.style.borderColor = s.border;
-
-    const cardsList = document.getElementById('cardsList');
-    cardsList.innerHTML = '';
-    (a.cartes_identifiees || []).forEach(card => {
-      const span = document.createElement('span');
-      span.textContent = card;
-      span.className = 'text-xs px-3 py-1.5 rounded-lg text-slate-300 border';
-      span.style.cssText = 'background:#1e2436; border-color:#2a2f45';
-      cardsList.appendChild(span);
-    });
-
-    const forcesList = document.getElementById('forcesList');
-    forcesList.innerHTML = '';
-    (a.forces || []).forEach(f => {
-      forcesList.innerHTML += `<li class="flex gap-2 text-sm text-slate-300"><span class="text-green-400 mt-0.5 shrink-0">✓</span>${escHtml(f)}</li>`;
-    });
-
-    const weaknessesList = document.getElementById('weaknessesList');
-    weaknessesList.innerHTML = '';
-    (a.faiblesses || []).forEach(f => {
-      weaknessesList.innerHTML += `<li class="flex gap-2 text-sm text-slate-300"><span class="text-red-400 mt-0.5 shrink-0">✗</span>${escHtml(f)}</li>`;
-    });
-
-    document.getElementById('resultSection').classList.remove('hidden');
-  }
-
-  function escHtml(str) {
-    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  }
-
-  function reset() {
-    document.getElementById('resultSection').classList.add('hidden');
-    document.getElementById('uploadSection').classList.remove('hidden');
-    document.getElementById('fileInput').value = '';
-    hideError();
-  }
+document.getElementById('deckInput').addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') runAnalysis();
+});
 </script>
 </body>
 </html>
